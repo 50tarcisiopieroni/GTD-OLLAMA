@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GTD Audio Collector</title>
+    <style>
+        body { font-family: sans-serif; max-width: 600px; margin: 40px auto; padding: 20px; background-color: #f4f4f9; }
+        h1 { text-align: center; color: #333; }
+        textarea { width: 100%; min-height: 80px; margin-bottom: 10px; padding: 10px; box-sizing: border-box; }
+        button { width: 100%; padding: 15px; background-color: #007bff; color: white; border: none; cursor: pointer; font-size: 16px; }
+        button:disabled { background-color: #aaa; }
+        #status { margin-top: 15px; text-align: center; font-style: italic; }
+        #inbox { margin-top: 30px; }
+        .item { background-color: white; border: 1px solid #ddd; padding: 15px; margin-bottom: 10px; border-left: 5px solid; }
+        .item-Ideia { border-left-color: #ffc107; }
+        .item-Tarefa { border-left-color: #dc3545; }
+        .item-Compromisso { border-left-color: #28a745; }
+        .item p { margin: 0 0 5px 0; }
+        .item .categoria { font-weight: bold; }
+        .item .prazo { color: #555; font-size: 0.9em; }
+    </style>
+</head>
+<body>
+
+    <h1>GTD Collector</h1>
+    <p>Digite sua ideia, tarefa ou compromisso.</p>
+
+    <textarea id="inputText" placeholder="Ex: Ligar para o cliente amanhã às 10h para discutir o projeto..."></textarea>
+    <button id="submitBtn" onclick="captureItem()">Capturar</button>
+    <div id="status"></div>
+
+    <h2>Caixa de Entrada</h2>
+    <div id="inbox"></div>
+
+    <script>
+        const inputText = document.getElementById('inputText');
+        const submitBtn = document.getElementById('submitBtn');
+        const statusDiv = document.getElementById('status');
+        const inboxDiv = document.getElementById('inbox');
+
+        async function captureItem() {
+            const text = inputText.value.trim();
+            if (!text) {
+                alert('Por favor, digite algo.');
+                return;
+            }
+
+            setLoading(true);
+
+            try {
+                const response = await fetch('http://localhost:3000/capture', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ text: text })
+                });
+
+                if (!response.ok) {
+                    throw new Error('Falha ao enviar para o servidor.');
+                }
+
+                const result = await response.json();
+                statusDiv.textContent = `Capturado com sucesso como: ${result.data.categoria}`;
+                inputText.value = ''; 
+                loadInbox();
+            } catch (error) {
+                statusDiv.textContent = 'Erro: ' + error.message;
+            } finally {
+                setLoading(false);
+            }
+        }
+
+        function setLoading(isLoading) {
+            submitBtn.disabled = isLoading;
+            statusDiv.textContent = isLoading ? 'Processando com a IA...' : '';
+        }
+
+        async function loadInbox() {
+            try {
+                const response = await fetch('http://localhost:3000/inbox');
+                const items = await response.json();
+                inboxDiv.innerHTML = '';
+
+                items.reverse().forEach(item => {
+                    const itemDiv = document.createElement('div');
+                    itemDiv.className = `item item-${item.categoria}`;
+                    itemDiv.innerHTML = `
+                        <p><span class="categoria">${item.categoria}</span></p>
+                        <p>${item.descricao}</p>
+                        ${item.prazo ? `<p class="prazo">Prazo: ${item.prazo}</p>` : ''}
+                    `;
+                    inboxDiv.appendChild(itemDiv);
+                });
+            } catch (error) {
+                inboxDiv.innerHTML = 'Não foi possível carregar a caixa de entrada.';
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', loadInbox);
+    </script>
+</body>
+</html>
